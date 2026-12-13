@@ -1,0 +1,27 @@
+name: Tạo giọng đọc
+on:
+  workflow_dispatch:
+  push:
+    paths: ["texts.json"]
+permissions:
+  contents: write
+concurrency: tts
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q edge-tts
+      - name: Tạo từng giọng và lưu lại
+        run: |
+          git config user.name "tts-bot"
+          git config user.email "tts-bot@users.noreply.github.com"
+          for v in f1 f2 m1 m2; do
+            python scripts/gen_audio.py $v
+            git add audio
+            git commit -q -m "Giọng $v" || true
+            git push -q
+          done
