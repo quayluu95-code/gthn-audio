@@ -1,13 +1,16 @@
-"""Tạo file MP3 cho mọi câu trong texts.json bằng 4 giọng cố định (Microsoft Edge neural).
+"""Tạo file MP3 cho mọi câu trong texts.json bằng các giọng cố định.
+Giọng nam: Microsoft Edge (miễn phí). Giọng nữ f3, f4: Azure Speech (cần secret AZURE_SPEECH_KEY và AZURE_SPEECH_REGION).
 Chỉ tạo file còn thiếu, nên chạy lại bao nhiêu lần cũng được."""
-import asyncio, json, os, subprocess, sys, shutil
-import edge_tts
+import asyncio, json, os, subprocess, sys, shutil, time, tempfile
 
 VOICES = {
     "m1": ("zh-CN-YunyangNeural",  "Nam 1 · Vân Dương – giọng phát thanh viên chuẩn"),
     "m2": ("zh-CN-YunxiNeural",    "Nam 2 · Vân Hi – trẻ, tự nhiên"),
     "m3": ("zh-CN-YunjianNeural",  "Nam 3 · Vân Kiện – trầm, chững chạc, rõ"),
+    "f3": ("zh-CN-XiaochenNeural", "Nữ 3 · Hiểu Thần – tự nhiên, nhẹ nhàng"),
+    "f4": ("zh-CN-XiaoyanNeural",  "Nữ 4 · Hiểu Nghiên – rõ, chuẩn, ấm"),
 }
+AZURE = {"f3", "f4"}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUDIO = os.path.join(ROOT, "audio")
 CONC = int(os.environ.get("TTS_CONCURRENCY", "6"))
@@ -23,6 +26,7 @@ def key(t):
     return "%08x%08x" % (fnv(b), fnv(b[::-1]))
 
 async def one(sem, text, voice, path):
+    import edge_tts
     async with sem:
         for attempt in range(4):
             try:
@@ -48,22 +52,87 @@ async def main(only=None):
             continue
         d = os.path.join(AUDIO, vk)
         os.makedirs(d, exist_ok=True)
-        jobs = []
-        for t in texts:
+        todo = []
+        for t in dict.fromkeys(texts):
             p = os.path.join(d, key(t) + ".mp3")
-            if not os.path.exists(p):
-                jobs.append(one(sem, t, vname, p))
-        print(vk, vname, "cần tạo:", len(jobs), flush=True)
-        await asyncio.gather(*jobs)
+            if t and not os.path.exists(p):
+                todo.append((t, p))
+        print(vk, vname, "cần tạo:", len(todo), flush=True)
+        if vk in AZURE:
+            gen_azure(todo, vname)
+        else:
+            await asyncio.gather(*[one(sem, t, vname, p) for t, p in todo])
     write_manifest(texts)
+
+def _esc(t):
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+def gen_azure(todo, vname, budget=700, max_items=30):
+    """Gói nhiều câu vào một lần gọi Azure (gói miễn phí chỉ cho ~20 lần/phút),
+    đánh dấu đầu mỗi câu bằng bookmark rồi cắt file ra từng câu."""
+    key_, region = os.environ.get("AZURE_SPEECH_KEY"), os.environ.get("AZURE_SPEECH_REGION")
+    if not key_ or not region:
+        print("Bỏ qua", vname, "vì chưa có AZURE_SPEECH_KEY / AZURE_SPEECH_REGION", flush=True)
+        return
+    import azure.cognitiveservices.speech as sdk
+    cfg = sdk.SpeechConfig(subscription=key_, region=region)
+    cfg.set_speech_synthesis_output_format(sdk.SpeechSynthesisOutputFormat.Riff24Khz16BitMonoPcm)
+    batches, cur, n = [], [], 0
+    for item in todo:
+        if cur and (n + len(item[0]) > budget or len(cur) >= max_items):
+            batches.append(cur); cur, n = [], 0
+        cur.append(item); n += len(item[0])
+    if cur:
+        batches.append(cur)
+    done = 0
+    for bi, batch in enumerate(batches):
+        body = "".join('<bookmark mark="b%d"/>%s<break time="700ms"/>' % (i, _esc(t)) for i, (t, _) in enumerate(batch))
+        ssml = ('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN">'
+                '<voice name="%s">%s<bookmark mark="end"/></voice></speak>' % (vname, body))
+        for attempt in range(5):
+            marks = {}
+            synth = sdk.SpeechSynthesizer(speech_config=cfg, audio_config=None)
+            synth.bookmark_reached.connect(lambda e, m=marks: m.__setitem__(e.text, e.audio_offset / 1e7))
+            r = synth.speak_ssml_async(ssml).get()
+            if r.reason == sdk.ResultReason.SynthesizingAudioCompleted and "end" in marks:
+                break
+            try:
+                msg = str(r.cancellation_details.error_details)
+            except Exception:
+                msg = str(r.reason)
+            print("Azure lỗi, thử lại:", msg[:200], flush=True)
+            time.sleep(65 if "429" in msg or "Too many" in msg else 10)
+        else:
+            print("FAILED batch", bi, file=sys.stderr)
+            continue
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(r.audio_data); wav = f.name
+        for i, (t, p) in enumerate(batch):
+            a = marks.get("b%d" % i)
+            b = marks.get("b%d" % (i + 1), marks["end"])
+            if a is None:
+                continue
+            b = max(a + 0.2, b - 0.35)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", "%.3f" % a, "-to", "%.3f" % b,
+                            "-i", wav, "-ac", "1", "-b:a", "40k", p], check=True)
+            done += 1
+        os.remove(wav)
+        if bi % 20 == 0:
+            print(vname, "đã tạo", done, "/", len(todo), flush=True)
+        time.sleep(3.2)
+    print(vname, "xong", done, "/", len(todo), flush=True)
 
 def write_manifest(texts):
     keys = [key(t) for t in texts]
     have = {vk: set(os.path.splitext(f)[0] for f in os.listdir(os.path.join(AUDIO, vk)) if f.endswith(".mp3"))
             for vk in VOICES if os.path.isdir(os.path.join(AUDIO, vk))}
+    ks = set(keys)
+    full = {v: h for v, h in have.items() if len(ks & h) >= 0.995 * len(ks)}
+    if not full:  # chưa giọng nào đủ: dùng các giọng nam để không mất câu nào đang có
+        full = {v: h for v, h in have.items() if v in ("m1", "m2", "m3")}
     man = {
-        "voices": {vk: {"id": VOICES[vk][0], "name": VOICES[vk][1]} for vk in have},
-        "items": sorted(k for k in set(keys) if all(k in have[v] for v in have)),
+        "voices": {vk: {"id": VOICES[vk][0], "name": VOICES[vk][1]} for vk in full},
+        "items": sorted(k for k in ks if all(k in full[v] for v in full)),
     }
     json.dump(man, open(os.path.join(AUDIO, "manifest.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("manifest:", len(man["items"]), "câu,", len(have), "giọng")
