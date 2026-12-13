@@ -1,5 +1,5 @@
 """Tạo file MP3 cho mọi câu trong texts.json bằng các giọng cố định.
-Giọng nam: Microsoft Edge (miễn phí). Giọng nữ f3, f4: Azure Speech (cần secret AZURE_SPEECH_KEY và AZURE_SPEECH_REGION).
+Giọng nam: Microsoft Edge (miễn phí). Giọng nữ f3, f4: Kokoro (mã nguồn mở), tạo bằng scripts/gen_kokoro.py.
 Chỉ tạo file còn thiếu, nên chạy lại bao nhiêu lần cũng được."""
 import asyncio, json, os, subprocess, sys, shutil, time, tempfile
 
@@ -7,10 +7,10 @@ VOICES = {
     "m1": ("zh-CN-YunyangNeural",  "Nam 1 · Vân Dương – giọng phát thanh viên chuẩn"),
     "m2": ("zh-CN-YunxiNeural",    "Nam 2 · Vân Hi – trẻ, tự nhiên"),
     "m3": ("zh-CN-YunjianNeural",  "Nam 3 · Vân Kiện – trầm, chững chạc, rõ"),
-    "f3": ("zh-CN-XiaochenNeural", "Nữ 3 · Hiểu Thần – tự nhiên, nhẹ nhàng"),
-    "f4": ("zh-CN-XiaoyanNeural",  "Nữ 4 · Hiểu Nghiên – rõ, chuẩn, ấm"),
+    "f3": ("kokoro:zf_005",        "Nữ 5 – Kokoro zf_005"),
+    "f4": ("kokoro:zf_017",        "Nữ 17 – Kokoro zf_017"),
 }
-AZURE = {"f3", "f4"}
+AZURE = set()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUDIO = os.path.join(ROOT, "audio")
 CONC = int(os.environ.get("TTS_CONCURRENCY", "6"))
@@ -49,6 +49,8 @@ async def main(only=None):
     sem = asyncio.Semaphore(CONC)
     for vk, (vname, _) in VOICES.items():
         if only and vk not in only:
+            continue
+        if VOICES[vk][0].startswith("kokoro:"):
             continue
         d = os.path.join(AUDIO, vk)
         os.makedirs(d, exist_ok=True)
@@ -130,12 +132,22 @@ def write_manifest(texts):
     full = {v: h for v, h in have.items() if len(ks & h) >= 0.995 * len(ks)}
     if not full:  # chưa giọng nào đủ: dùng các giọng nam để không mất câu nào đang có
         full = {v: h for v, h in have.items() if v in ("m1", "m2", "m3")}
-    man = {
-        "voices": {vk: {"id": VOICES[vk][0], "name": VOICES[vk][1]} for vk in full},
-        "items": sorted(k for k in ks if all(k in full[v] for v in full)),
-    }
+    # Câu chuẩn lấy theo các giọng nam; giọng nữ thiếu câu nào thì ghi vào "miss" để trang dùng giọng nam thay.
+    base = {v: h for v, h in full.items() if v.startswith("m")} or full
+    items = sorted(k for k in ks if all(k in base[v] for v in base))
+    voices = {}
+    for vk in full:
+        voices[vk] = {"id": VOICES[vk][0], "name": VOICES[vk][1]}
+        miss = [k for k in items if k not in full[vk]]
+        if miss:
+            voices[vk]["miss"] = miss
+    man = {"voices": voices, "items": items}
     json.dump(man, open(os.path.join(AUDIO, "manifest.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("manifest:", len(man["items"]), "câu,", len(have), "giọng")
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv[1:] or None))
+    if sys.argv[1:] == ["--manifest"]:
+        ts = json.load(open(os.path.join(ROOT, "texts.json"), encoding="utf-8"))
+        write_manifest([t.replace("＊", "").replace("*", "").strip() for t in ts])
+    else:
+        asyncio.run(main(sys.argv[1:] or None))

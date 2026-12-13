@@ -1,0 +1,67 @@
+name: Giọng nữ Kokoro
+on:
+  workflow_dispatch:
+  push:
+    paths: ["texts.json", "scripts/gen_kokoro.py"]
+permissions:
+  contents: write
+concurrency: kokoro
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: [f3, f4]
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            audio/f3
+            audio/f4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+      - run: pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch && pip install -q "kokoro>=0.9.4" "misaki[zh]>=0.9.4" soundfile numpy
+      - run: python scripts/gen_kokoro.py ${{ matrix.voice }} ${{ matrix.part }} 8 out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: k-${{ matrix.voice }}-${{ matrix.part }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 3
+  save:
+    needs: gen
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: k-*
+          merge-multiple: true
+          path: out
+      - name: Lưu file và cập nhật danh sách
+        run: |
+          git config user.name "tts-bot"
+          git config user.email "tts-bot@users.noreply.github.com"
+          mkdir -p audio
+          if [ -d out ]; then cp -r out/. audio/; fi
+          for v in f3 f4; do echo "$v: $(ls audio/$v 2>/dev/null | wc -l) file"; done
+          rm -rf audio/f1 audio/f2
+          python scripts/gen_audio.py --manifest
+          git add -A audio
+          git commit -q -m "Giọng nữ Kokoro" || true
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase -X theirs origin main || git rebase --abort || true
+            python scripts/gen_audio.py --manifest
+            git add -A audio
+            git commit -q -m "Cập nhật danh sách giọng" || true
+            git push -q && break
+            sleep 10
+          done
