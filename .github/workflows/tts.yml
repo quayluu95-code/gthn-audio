@@ -19,7 +19,7 @@ jobs:
         run: |
           git config user.name "tts-bot"
           git config user.email "tts-bot@users.noreply.github.com"
-          for v in f1 f2 m1 m2; do
+          for v in f1 f2 m1 m2 m3; do
             python scripts/gen_audio.py $v
             git add audio
             git commit -q -m "Giọng $v" || true
