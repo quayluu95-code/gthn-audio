@@ -4,8 +4,6 @@ import asyncio, json, os, subprocess, sys, shutil
 import edge_tts
 
 VOICES = {
-    "f1": ("zh-CN-XiaoxiaoNeural", "Nữ 1 · Hiểu Hiểu – chuẩn, ấm, rõ"),
-    "f2": ("zh-CN-XiaoyiNeural",   "Nữ 2 · Hiểu Y – trẻ, nhẹ nhàng"),
     "m1": ("zh-CN-YunyangNeural",  "Nam 1 · Vân Dương – giọng phát thanh viên chuẩn"),
     "m2": ("zh-CN-YunxiNeural",    "Nam 2 · Vân Hi – trẻ, tự nhiên"),
     "m3": ("zh-CN-YunjianNeural",  "Nam 3 · Vân Kiện – trầm, chững chạc, rõ"),
