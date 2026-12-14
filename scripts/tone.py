@@ -1,106 +1,81 @@
-"""Đo đường cao độ (F0) của một âm tiết và chấm điểm theo thanh điệu cần có.
-Dùng cho chữ đơn: máy nghe (Whisper) không nhận ra được một âm tiết đứng riêng,
-nhưng đường cao độ cho biết thanh 1 (ngang), 2 (lên), 3 (xuống rồi lên), 4 (xuống)."""
+"""Đường cao độ (Praat) của một âm tiết, rút 5 điểm (nửa cung, so với giọng nền),
+và xếp thanh bằng tâm mẫu học từ chính giọng đó (chữ chỉ có 1 cách đọc, biết thanh)."""
 import numpy as np
+import parselmouth
 
 SR = 24000
 
-def f0_track(x, sr=SR, fmin=70, fmax=400, hop=0.01, win=0.04):
-    h, w = int(sr * hop), int(sr * win)
-    lo, hi = int(sr / fmax), int(sr / fmin)
-    out = []
-    peak = np.max(np.abs(x)) + 1e-9
-    for s in range(0, len(x) - w - hi, h):
-        fr = x[s:s + w + hi]
-        if np.sqrt(np.mean(fr[:w] ** 2)) < 0.03 * peak:
-            out.append(np.nan)
-            continue
-        # YIN: hàm hiệu và chuẩn hóa tích lũy, tính từ tau=1
-        seg0 = fr[:w]
-        d = np.array([np.sum((seg0 - fr[t:t + w]) ** 2) for t in range(1, hi)])
-        cm = d * np.arange(1, hi) / (np.cumsum(d) + 1e-12)
-        cm = cm[lo - 1:]
-        below = np.where(cm < 0.15)[0]
-        if len(below):
-            i = below[0]
-            while i + 1 < len(cm) and cm[i + 1] < cm[i]:
-                i += 1
-        else:
-            i = int(np.argmin(cm))
-            if cm[i] > 0.35:
-                out.append(np.nan)
-                continue
-        # nội suy parabol
-        tau = lo + i
-        if 0 < i < len(cm) - 1:
-            a, b, c = cm[i - 1], cm[i], cm[i + 1]
-            den = a - 2 * b + c
-            if den != 0:
-                tau += 0.5 * (a - c) / den
-        out.append(sr / tau)
-    return np.array(out)
-
-def features(x, sr=SR):
-    f = f0_track(x, sr)
-    v = np.where(~np.isnan(f))[0]
-    if len(v) < 6:
+def contour(x, sr=SR):
+    s = parselmouth.Sound(np.asarray(x, dtype=np.float64), sampling_frequency=sr)
+    p = s.to_pitch_ac(time_step=0.01, pitch_floor=60, pitch_ceiling=400, voicing_threshold=0.5)
+    f = p.selected_array["frequency"]
+    v = np.where(f > 0)[0]
+    if len(v) < 5:
         return None
-    # đoạn hữu thanh dài nhất
-    runs, s = [], v[0]
+    runs, s0 = [], v[0]
     for a, b in zip(v, v[1:]):
         if b != a + 1:
-            runs.append((s, a)); s = b
-    runs.append((s, v[-1]))
-    s, e = max(runs, key=lambda r: r[1] - r[0])
-    seg = f[s:e + 1]
-    if len(seg) < 6:
+            runs.append((s0, a)); s0 = b
+    runs.append((s0, v[-1]))
+    a, b = max(runs, key=lambda r: r[1] - r[0])
+    if b - a < 4:
         return None
-    st = 12 * np.log2(seg / np.median(seg))
-    # bỏ 10% đầu và cuối, làm mượt
+    st = 12 * np.log2(f[a:b + 1])
+    med = np.median(st)
+    st = np.where(st - med > 7, st - 12, st)
+    st = np.where(med - st > 7, st + 12, st)
+    return st
+
+def feat(x, sr=SR):
+    st = contour(x, sr)
+    if st is None:
+        return None
     n = len(st)
-    a, b = int(n * 0.1), max(int(n * 0.9), int(n * 0.1) + 3)
-    st = np.convolve(st[a:b], np.ones(3) / 3, mode="valid")
-    if len(st) < 3:
-        return None
-    k = max(1, len(st) // 5)
-    start, end = st[:k].mean(), st[-k:].mean()
-    mi = int(np.argmin(st))
-    return {"start": float(start), "end": float(end), "min": float(st.min()), "max": float(st.max()),
-            "minpos": mi / (len(st) - 1), "range": float(st.max() - st.min()), "n": len(st)}
+    st = st[int(n * 0.1): max(int(n * 0.9), int(n * 0.1) + 5)]
+    n = len(st)
+    pts = [np.mean(st[int(n * i / 5): max(int(n * i / 5) + 1, int(n * (i + 1) / 5))]) for i in range(5)]
+    return np.array(pts + [n / 10.0])  # 5 điểm cao độ tuyệt đối (nửa cung) + độ dài
 
-def score(ft, tone):
-    """Điểm càng cao càng giống thanh cần có."""
-    if ft is None:
-        return -99
-    d = ft["end"] - ft["start"]
-    if tone == 1:
-        return 3 - ft["range"] - abs(d)
-    if tone == 2:
-        return d + (ft["end"] - ft["min"]) * 0.5 - (ft["start"] - ft["min"]) * 0.5
-    if tone == 4:
-        return -d - (ft["end"] - ft["min"]) * 0.5
-    if tone == 3:
-        dip = min(ft["start"], ft["end"]) - ft["min"]
-        return dip + (ft["start"] - ft["min"]) * 0.5 - max(0, ft["start"] - ft["end"] - 6) * 0.3 if 0.15 < ft["minpos"] < 0.95 else (ft["start"] - ft["end"]) * 0.3
-    return 0  # thanh nhẹ: cách nào cũng được
+class Model:
+    def __init__(self, refs):
+        """refs: list of (tone, feat)."""
+        refs = [(t, f) for t, f in refs if f is not None]
+        self.base = float(np.median([f[:5].mean() for _, f in refs]))
+        self.c = {}
+        for t in (1, 2, 3, 4):
+            fs = [self.norm(f) for tt, f in refs if tt == t]
+            if fs:
+                self.c[t] = np.mean(fs, axis=0)
 
-def predict(ft):
-    """Đoán thanh từ đường cao độ: 1 ngang, 2 lên, 3 trũng, 4 xuống; 0 nếu không rõ."""
-    if ft is None:
-        return 0
-    d = ft["end"] - ft["start"]
-    dip = min(ft["start"], ft["end"]) - ft["min"]
-    if ft["range"] < 2.5 and abs(d) < 2:
-        return 1
-    if dip > 0.8 and 0.2 < ft["minpos"] < 0.85:
-        return 3
-    if d > 1.5:
-        return 2
-    if d < -2:
-        return 4
-    return 0
+    def norm(self, f):
+        g = f.copy()
+        g[:5] -= self.base if hasattr(self, "base") else 0
+        g[5] *= 0.5
+        return g
 
-def ok(ft, tone):
-    if tone == 5:
-        return ft is not None
-    return predict(ft) == tone
+    def dist(self, f):
+        if f is None:
+            return {t: 99.0 for t in self.c}
+        g = self.norm(f)
+        return {t: float(np.sqrt(np.mean((g - c) ** 2))) for t, c in self.c.items()}
+
+    def predict(self, f):
+        d = self.dist(f)
+        return min(d, key=d.get)
+
+    def margin(self, f, tone):
+        """>0: gần thanh cần có hơn mọi thanh khác."""
+        d = self.dist(f)
+        if tone not in d:
+            return 0.0
+        other = min(v for t, v in d.items() if t != tone)
+        return other - d[tone]
+
+def loo_acc(refs):
+    """Độ đúng khi bỏ ra từng mẫu (để biết cách đọc nào tách thanh rõ)."""
+    refs = [(t, f) for t, f in refs if f is not None]
+    ok = 0
+    for i, (t, f) in enumerate(refs):
+        m = Model(refs[:i] + refs[i + 1:])
+        ok += m.predict(f) == t
+    return ok, len(refs)
