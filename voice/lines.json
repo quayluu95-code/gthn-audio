@@ -1,8 +1,26 @@
 {
  "voice": "vi-VN-NamMinhNeural",
- "rate": "-4%",
+ "rate": "+2%",
  "lines": {
-  "d0": "Hướng dẫn sử dụng trang Ôn tập Giáo trình Hán ngữ, phiên bản máy tính.",
-  "d1": "Đầu tiên, chọn Quyển bốn hoặc Quyển năm, rồi bấm vào bài muốn học."
+  "d0": "Hướng dẫn dùng trang Ôn tập Hán ngữ, bản máy tính.",
+  "d1": "Chọn bài muốn học, rồi bấm Nghe cả bài để nghe và đọc theo.",
+  "d2": "Ở Từ vựng, nghe phát âm từng từ, từ nào thuộc rồi thì đánh dấu lại.",
+  "d3": "Bài tập có đáp án ngay. Chế độ Dịch ngược còn có AI chấm câu bạn viết.",
+  "d4": "Để luyện nhớ mặt chữ, dùng Flashcard: lật thẻ, rồi chọn Quên, Nhớ hoặc Dễ.",
+  "d5": "Ngân hàng đề có đủ bốn dạng câu, chọn xong là thấy đáp án và giải thích.",
+  "d6": "Vào Thi thử, đặt thời gian rồi bấm Tạo đề. Nộp bài là có điểm ngay.",
+  "d7": "Ở Tra cứu, gõ chữ Hán, pinyin hay tiếng Việt, kết quả ghi rõ bài và trang.",
+  "d8": "Cài đặt cho bạn chỉnh phiên âm, cỡ chữ và nền tối. Giọng đọc giờ đã cố định, không còn phụ thuộc vào từng máy.",
+  "d9": "Thấy lỗi thì bấm lá cờ để góp ý nhé. Chúc bạn ôn tập hiệu quả!",
+  "m0": "Hướng dẫn dùng trang Ôn tập Hán ngữ, bản điện thoại và iPad.",
+  "m1": "Chọn bài muốn học, rồi chạm Nghe cả bài để nghe và đọc theo.",
+  "m2": "Ở Từ vựng, nghe phát âm từng từ, từ nào thuộc rồi thì đánh dấu lại.",
+  "m3": "Bài tập có đáp án ngay. Chế độ Dịch ngược còn có AI chấm câu bạn viết.",
+  "m4": "Để luyện nhớ mặt chữ, dùng Flashcard: lật thẻ, rồi chọn Quên, Nhớ hoặc Dễ.",
+  "m5": "Ngân hàng đề có đủ bốn dạng câu, chọn xong là thấy đáp án và giải thích.",
+  "m6": "Vào Thi thử, đặt thời gian rồi chạm Tạo đề. Nộp bài là có điểm ngay.",
+  "m7": "Ở Tra cứu, gõ chữ Hán, pinyin hay tiếng Việt, kết quả ghi rõ bài và trang.",
+  "m8": "Cài đặt cho bạn chỉnh phiên âm, cỡ chữ và nền tối. Giọng đọc giờ đã cố định, không còn phụ thuộc vào từng máy.",
+  "m9": "Thấy lỗi thì chạm lá cờ ở góc trên để góp ý nhé. Chúc bạn ôn tập hiệu quả!"
  }
 }
