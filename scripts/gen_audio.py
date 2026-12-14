@@ -129,7 +129,7 @@ def write_manifest(texts):
     have = {vk: set(os.path.splitext(f)[0] for f in os.listdir(os.path.join(AUDIO, vk)) if f.endswith(".mp3"))
             for vk in VOICES if os.path.isdir(os.path.join(AUDIO, vk))}
     ks = set(keys)
-    full = {v: h for v, h in have.items() if len(ks & h) >= 0.995 * len(ks)}
+    full = {v: h for v, h in have.items() if len(ks & h) >= 0.9 * len(ks)}  # giọng thiếu câu mới: câu đó ghi vào "miss"
     if not full:  # chưa giọng nào đủ: dùng các giọng nam để không mất câu nào đang có
         full = {v: h for v, h in have.items() if v in ("m1", "m2", "m3")}
     # Câu chuẩn lấy theo các giọng nam; giọng nữ thiếu câu nào thì ghi vào "miss" để trang dùng giọng nam thay.
