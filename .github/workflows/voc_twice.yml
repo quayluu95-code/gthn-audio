@@ -1,6 +1,11 @@
 name: Từ vựng giọng nam (đọc 2 lần, lấy lần sau)
 on:
   workflow_dispatch:
+    inputs:
+      keys:
+        description: "Chỉ tạo lại các key này (cách nhau bằng dấu phẩy), để trống là tất cả"
+        required: false
+        default: ""
 permissions:
   contents: write
   actions: read
@@ -21,7 +26,7 @@ jobs:
         with: { python-version: "3.11" }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: pip install -q edge-tts numpy
-      - run: python scripts/voc_twice.py ${{ matrix.voice }} out
+      - run: python scripts/voc_twice.py ${{ matrix.voice }} out "${{ inputs.keys }}"
       - uses: actions/upload-artifact@v4
         with:
           name: twice-${{ matrix.voice }}

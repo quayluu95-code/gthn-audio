@@ -1,5 +1,5 @@
 """Từ vựng giọng nam: Edge đọc mỗi từ 2 lần ("X，X。") rồi lấy lần sau (thầy chọn cách số 4 trên trang nghe thử).
-叔叔 lấy lần đầu. Ghi vào <out>/<giọng>/<key>.mp3. Từ nào không cắt được thì bỏ qua, giữ file cũ."""
+叔叔 lấy lần đầu. Mục có "say" thì đọc chữ đồng âm đó thay (vd 落 là → 辣). Ghi vào <out>/<giọng>/<key>.mp3. Từ nào không cắt được thì bỏ qua, giữ file cũ."""
 import asyncio, json, os, sys
 import edge_tts
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -10,7 +10,7 @@ VOICE = {"m1": "zh-CN-YunyangNeural", "m2": "zh-CN-YunxiNeural", "m3": "zh-CN-Yu
 PUNCT = "，。！？、；：,.!?…"
 
 async def one(sem, v, o, d, fails):
-    c = o["c"].strip().rstrip(PUNCT)
+    c = o.get("say", o["c"]).strip().rstrip(PUNCT)
     tmp = os.path.join(d, o["k"] + ".tmp.mp3")
     async with sem:
         for t in range(5):
@@ -31,8 +31,11 @@ async def one(sem, v, o, d, fails):
     finally:
         os.remove(tmp)
 
-async def main(v, out):
+async def main(v, out, only=""):
     words = json.load(open(os.path.join(HERE, "voc_twice.json"), encoding="utf-8"))
+    if only:
+        ks = set(only.split(","))
+        words = [o for o in words if o["k"] in ks]
     d = os.path.join(out, v)
     os.makedirs(d, exist_ok=True)
     sem = asyncio.Semaphore(6)
@@ -41,4 +44,4 @@ async def main(v, out):
     print(v, "xong", len(words) - len(fails), "/", len(words), "| lỗi:", fails[:40], flush=True)
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv[1], sys.argv[2]))
+    asyncio.run(main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ""))
