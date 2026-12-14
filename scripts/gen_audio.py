@@ -145,6 +145,11 @@ def write_manifest(texts):
             miss = sorted(set(miss) | bad)
         if miss:
             voices[vk]["miss"] = miss
+        av = os.path.join(AUDIO, vk, "alt_voc.json")  # từ vựng máy nghe thấy đọc sai: phát giọng khác nghe đúng
+        if os.path.exists(av):
+            alt = {k: a for k, a in json.load(open(av)).items() if k in set(items) and a in full and k in full[a]}
+            if alt:
+                voices[vk]["alt"] = alt
     man = {"voices": voices, "items": items}
     json.dump(man, open(os.path.join(AUDIO, "manifest.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("manifest:", len(man["items"]), "câu,", len(have), "giọng")

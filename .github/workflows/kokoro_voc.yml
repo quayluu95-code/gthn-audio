@@ -1,0 +1,98 @@
+name: Từ vựng (ép pinyin SGK + máy nghe kiểm tra)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: kokoro
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: [f3, f4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+      - run: pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch && pip install -q "kokoro>=0.9.4" "misaki[zh]>=0.9.4" soundfile numpy
+      - run: python scripts/gen_kokoro_ngu.py ${{ matrix.voice }} out voc_forced.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voc-${{ matrix.voice }}
+          path: out/
+          retention-days: 3
+  check:
+    needs: gen
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: [m1, m2, m3, f3, f4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            audio/${{ matrix.voice }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        if: startsWith(matrix.voice, 'f')
+        with:
+          name: voc-${{ matrix.voice }}
+          path: out
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q faster-whisper pypinyin
+      - name: Nghe thử bằng máy
+        run: |
+          D=audio/${{ matrix.voice }}
+          if [ -d out/${{ matrix.voice }} ]; then D=out/${{ matrix.voice }}; fi
+          mkdir -p chk
+          python scripts/check_voc.py ${{ matrix.voice }} $D chk/check_${{ matrix.voice }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chk-${{ matrix.voice }}
+          path: chk/
+          retention-days: 7
+  save:
+    needs: [gen, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: voc-*
+          merge-multiple: true
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chk-*
+          merge-multiple: true
+          path: chk
+      - name: Chọn giọng thay cho từ đọc sai
+        run: python scripts/pick_voc.py chk
+      - name: Lưu file và cập nhật danh sách
+        run: |
+          git config user.name "tts-bot"
+          git config user.email "tts-bot@users.noreply.github.com"
+          cp -r out/. audio/
+          python scripts/gen_audio.py --manifest
+          git add -A audio
+          git commit -q -m "Từ vựng: giọng nữ ép pinyin SGK, đổi giọng cho từ đọc sai" || true
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase -X theirs origin main || git rebase --abort || true
+            python scripts/gen_audio.py --manifest
+            git add -A audio
+            git commit -q -m "Cập nhật danh sách giọng" || true
+            git push -q && break
+            sleep 10
+          done

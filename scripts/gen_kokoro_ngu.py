@@ -10,7 +10,7 @@ import force_zh
 
 vk, out = sys.argv[1], sys.argv[2]
 voice = VOICES[vk][0].split(":", 1)[1]
-items = json.load(open(os.path.join(HERE, "ngu_forced.json"), encoding="utf-8"))
+items = json.load(open(os.path.join(HERE, sys.argv[3] if len(sys.argv) > 3 else "ngu_forced.json"), encoding="utf-8"))
 os.makedirs(os.path.join(out, vk), exist_ok=True)
 
 from kokoro import KModel, KPipeline
