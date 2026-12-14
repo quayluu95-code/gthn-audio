@@ -43,7 +43,8 @@ async def main(v, chars):
         t = o["py"][0][1] if o else V.first_rd(c)
         text = c
         if len(V.rd(c)) > 1 and not t.endswith("5"):
-            hs = [h for h, unamb in V.homos(c, t, 3) if unamb]
+            hs = V.homos(c, t, 5)
+            hs = [h for h, unamb in hs if unamb] + [h for h, unamb in hs if not unamb and V.first_rd(h) == t]
             if hs:
                 text = hs[0]
         cells = []
