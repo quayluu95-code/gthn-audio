@@ -1,0 +1,33 @@
+name: Trang nghe thử cách đọc chữ đơn
+on:
+  workflow_dispatch:
+    inputs:
+      chars:
+        description: "Các chữ, cách nhau dấu phẩy"
+        required: true
+      voice:
+        default: "m3"
+permissions:
+  contents: write
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            listen
+            audio/${{ github.event.inputs.voice }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q edge-tts numpy faster-whisper pypinyin
+      - run: rm -rf listen && python scripts/voc_listen.py ${{ github.event.inputs.voice }} "${{ github.event.inputs.chars }}"
+      - run: |
+          git config user.name "tts-bot"
+          git config user.email "tts-bot@users.noreply.github.com"
+          git add -A listen
+          git commit -q -m "Trang nghe thử cách đọc chữ đơn" || true
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && break; sleep 10; done
