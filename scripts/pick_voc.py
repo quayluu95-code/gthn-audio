@@ -15,6 +15,8 @@ for v in ("m1", "m2", "m3", "f3", "f4"):
 PREF = {"m1": ["m3", "m2"], "m2": ["m3", "m1"], "m3": ["m1", "m2"],
         "f3": ["f4", "m3", "m1", "m2"], "f4": ["f3", "m3", "m1", "m2"]}
 for v in res:
+    if v.startswith("m"):  # giọng nam: Từ vựng đã làm lại bằng cách đọc 2 lần (voc_twice.py), không đổi giọng
+        continue
     alt = {}
     for o in items:
         k = o["k"]
