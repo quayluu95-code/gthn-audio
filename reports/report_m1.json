@@ -1,0 +1,81 @@
+{
+"a0eef7377fb4329f": {
+"h": "塞",
+"py": [
+"sai1"
+],
+"old": "4",
+"ok_old": false,
+"sure_old": false,
+"final": "new",
+"text": "腮",
+"twice": true,
+"sub": true,
+"heard": "塞!"
+},
+"43400b977a3ff3a7": {
+"h": "了",
+"py": [
+"liao3"
+],
+"old": "love",
+"ok_old": false,
+"sure_old": false,
+"final": "fail"
+},
+"7bd4dd1eeeb6f9fa": {
+"h": "无",
+"py": [
+"wu2"
+],
+"old": "嗯?",
+"ok_old": false,
+"sure_old": false,
+"final": "fail"
+},
+"7abb88aeeb3a2b22": {
+"h": "瞒",
+"py": [
+"man2"
+],
+"old": "来",
+"ok_old": false,
+"sure_old": false,
+"final": "new",
+"text": "谩",
+"twice": true,
+"sub": true,
+"heard": "慢!"
+},
+"74788b7bf9b529db": {
+"h": "而",
+"py": [
+"er2"
+],
+"old": "拜拜!",
+"ok_old": false,
+"sure_old": false,
+"final": "fail"
+},
+"a146afbfd9adb8bf": {
+"h": "临",
+"py": [
+"lin2"
+],
+"old": "B",
+"ok_old": false,
+"sure_old": false,
+"final": "fail"
+},
+"c98859053e568b45": {
+"h": "离别",
+"py": [
+"li2",
+"bie2"
+],
+"old": "BiBi",
+"ok_old": false,
+"sure_old": false,
+"final": "fail"
+}
+}
