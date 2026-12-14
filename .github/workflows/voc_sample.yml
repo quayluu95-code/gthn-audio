@@ -1,0 +1,36 @@
+name: Thử cách đọc Từ vựng (máy nghe so sánh)
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Các từ, cách nhau dấu phẩy"
+        required: true
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        whisper: [small, medium, large-v3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            audio/m3
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q edge-tts numpy faster-whisper pypinyin
+      - run: python scripts/voc_sample.py m3 out
+        env:
+          ONLY: ${{ github.event.inputs.only }}
+          WHISPER: ${{ matrix.whisper }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-${{ matrix.whisper }}
+          path: out/
+          retention-days: 7
