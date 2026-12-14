@@ -1,0 +1,34 @@
+name: Đo thanh điệu chữ đơn (thử cách đọc)
+on:
+  workflow_dispatch:
+    inputs:
+      chars:
+        description: "Các chữ, cách nhau dấu phẩy"
+        required: true
+      voices:
+        description: "Giọng"
+        default: "m1,m2,m3"
+permissions:
+  contents: read
+jobs:
+  calib:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            audio/m1
+            audio/m2
+            audio/m3
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q edge-tts numpy faster-whisper pypinyin
+      - run: python scripts/voc_tone.py calib "${{ github.event.inputs.voices }}" "${{ github.event.inputs.chars }}" tone_out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tone
+          path: tone_out/
+          retention-days: 7
