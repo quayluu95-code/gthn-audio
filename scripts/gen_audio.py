@@ -139,6 +139,10 @@ def write_manifest(texts):
     for vk in full:
         voices[vk] = {"id": VOICES[vk][0], "name": VOICES[vk][1]}
         miss = [k for k in items if k not in full[vk]]
+        fb = os.path.join(AUDIO, vk, "fallback.json")  # câu máy nghe thấy đọc sai: phát giọng Nam 3 thay
+        if os.path.exists(fb):
+            bad = set(json.load(open(fb))) & set(items)
+            miss = sorted(set(miss) | bad)
         if miss:
             voices[vk]["miss"] = miss
     man = {"voices": voices, "items": items}
