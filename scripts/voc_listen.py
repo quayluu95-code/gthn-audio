@@ -10,8 +10,9 @@ import twice_split as T
 import edge_tts
 from pypinyin.contrib.tone_convert import to_tone
 
-STYLES = [("a", "Đọc 1 lần", "{x}。", None), ("b", "Đọc 2 lần, lấy lần 1", "{x}，{x}。", "first"),
+ALL_STYLES = [("a", "Đọc 1 lần", "{x}。", None), ("b", "Đọc 2 lần, lấy lần 1", "{x}，{x}。", "first"),
           ("c", "Đọc 2 lần, lấy lần 2", "{x}，{x}。", "second"), ("d", "Đọc kiểu liệt kê", "{x}，", None)]
+STYLES = [s for s in ALL_STYLES if s[0] in os.environ.get("STYLES", "abcd")]
 
 async def synth(text, f, keep, voice, path):
     for a in range(6):
@@ -73,8 +74,8 @@ td.h{{font-size:26px;line-height:1.2}}td.h span{{font-size:14px;color:#b4232a}}t
 button{{font-size:18px;width:44px;height:40px;border-radius:10px;border:1px solid #ccc;background:#fff}}
 button.cur{{background:#f2f0ea}}button.on{{background:#fde7c3;border-color:#e0a84b}}
 </style></head><body><h1>Nghe thử cách đọc chữ đơn (giọng {html.escape(v.upper())})</h1>
-<p>Mỗi hàng là một chữ, đọc theo 4 cách A, B, C, D. Cột "Đang dùng" là file trên trang ôn tập hiện nay.
-Thầy nghe rồi nhắn lại cách nào đọc đúng thanh nhất, em sẽ làm lại toàn bộ chữ đơn theo cách đó.</p>
+<p>Mỗi hàng là một chữ. Cột "Đang dùng" là file trên trang ôn tập hiện nay.
+{os.environ.get("NOTE") or ("Thầy nghe rồi nhắn lại cách nào đọc đúng thanh nhất, em sẽ làm lại toàn bộ chữ đơn theo cách đó.")}</p>
 <table><tr><th>Chữ</th><th>Đang dùng</th>{th}</tr>{body}</table>
 <script>let a=new Audio(),b=null;document.addEventListener('click',e=>{{const t=e.target.closest('button[data-s]');if(!t)return;
 if(b)b.classList.remove('on');b=t;t.classList.add('on');a.pause();a=new Audio(t.dataset.s+'?v='+Date.now());a.onended=()=>t.classList.remove('on');a.play();}});</script>
