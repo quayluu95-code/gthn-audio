@@ -1,0 +1,58 @@
+name: Sửa Từ vựng giọng nam đọc sai phiên âm
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Chỉ làm các từ này (cách nhau dấu phẩy), để trống là làm hết"
+        required: false
+        default: ""
+permissions:
+  contents: write
+concurrency: voc_fix
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: [m1, m2, m3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            audio/${{ matrix.voice }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q edge-tts numpy faster-whisper pypinyin
+      - run: python scripts/voc_fix.py ${{ matrix.voice }} out
+        env:
+          ONLY: ${{ github.event.inputs.only }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fix-${{ matrix.voice }}
+          path: out/
+          retention-days: 7
+  save:
+    needs: fix
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fix-*
+          merge-multiple: true
+          path: out
+      - name: Lưu file đã sửa
+        run: |
+          git config user.name "tts-bot"
+          git config user.email "tts-bot@users.noreply.github.com"
+          mkdir -p reports
+          cp out/report_*.json reports/ 2>/dev/null || true
+          for v in m1 m2 m3; do [ -d out/$v ] && cp -r out/$v/. audio/$v/; done
+          git add -A audio reports
+          git commit -q -m "Từ vựng giọng nam: sửa từ đọc sai phiên âm (máy nghe kiểm tra)" || true
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q && break; sleep 10; done
