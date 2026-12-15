@@ -1,0 +1,65 @@
+name: Rà soát thanh điệu Từ vựng Nam 3
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: voc_tonefix
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+      - run: pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch && pip install -q "kokoro>=0.9.4" "misaki[zh]>=0.9.4" soundfile numpy pypinyin edge-tts
+      - run: python scripts/voc_tonefix.py gen ${{ matrix.shard }} 6 out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tf-${{ matrix.shard }}
+          path: out/
+          retention-days: 5
+  score:
+    needs: gen
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            listen
+            reports
+            texts.json
+            audio
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tf-*
+          merge-multiple: true
+          path: out
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q praat-parselmouth numpy pypinyin
+      - run: python scripts/voc_tonefix.py score out
+      - name: Lưu báo cáo, trang nghe thử và file chữ mới
+        run: |
+          git config user.name "tts-bot"
+          git config user.email "tts-bot@users.noreply.github.com"
+          ls -R out/new || true
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase -X theirs origin main || git rebase --abort || true
+            if [ -d out/new ]; then cp -r out/new/. audio/; fi
+            python scripts/gen_audio.py --manifest
+            git add -A listen reports audio
+            git commit -q -m "Rà soát thanh điệu Từ vựng Nam 3 (đề xuất) + file đọc 导, 裆" || true
+            git push -q && break
+            sleep 10
+          done
