@@ -58,3 +58,37 @@ def split(x, keep="second", pre=0.06, post=0.15):
         y[:f] *= np.linspace(0, 1, f)
         y[-f:] *= np.linspace(1, 0, f)
     return y
+
+def split3(x, pre=0.06, post=0.15):
+    """Đọc 3 lần ("X，X，X。"): lấy lần giữa, cắt ở 2 khoảng lặng dài nhất."""
+    hop = int(SR * 0.01)
+    n = len(x) // hop
+    if n < 30:
+        return None
+    rms = np.sqrt(np.mean(x[: n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    sil = 20 * np.log10(rms / (rms.max() + 1e-12)) < -38
+    v = np.where(~sil)[0]
+    if len(v) < 10:
+        return None
+    a, b = v[0], v[-1]
+    runs, i = [], a
+    while i <= b:
+        if sil[i]:
+            j = i
+            while j <= b and sil[j]:
+                j += 1
+            runs.append((j - i, i, j))
+            i = j
+        else:
+            i += 1
+    big = sorted(sorted(r for r in runs if r[0] >= 8)[-2:], key=lambda r: r[1])
+    if len(big) < 2:
+        return None
+    s, e = max(0, big[0][2] - int(pre / 0.01)), min(n, big[1][1] + int(post / 0.01))
+    y = x[s * hop: e * hop].copy()
+    if len(y) < SR * 0.15:
+        return None
+    f = min(len(y) // 4, int(SR * 0.015))
+    y[:f] *= np.linspace(0, 1, f)
+    y[-f:] *= np.linspace(1, 0, f)
+    return y

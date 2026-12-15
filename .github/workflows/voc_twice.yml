@@ -6,6 +6,10 @@ on:
         description: "Chỉ tạo lại các key này (cách nhau bằng dấu phẩy), để trống là tất cả"
         required: false
         default: ""
+      voices:
+        description: "Giọng (JSON), vd [\"m3\"]"
+        required: false
+        default: '["m1","m2","m3"]'
 permissions:
   contents: write
   actions: read
@@ -17,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        voice: [m1, m2, m3]
+        voice: ${{ fromJSON(inputs.voices || '["m1","m2","m3"]') }}
     steps:
       - uses: actions/checkout@v4
         with:

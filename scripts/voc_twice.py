@@ -1,4 +1,5 @@
-"""Từ vựng giọng nam: Edge đọc mỗi từ 2 lần ("X，X。") rồi lấy lần sau (thầy chọn cách số 4 trên trang nghe thử).
+"""Từ vựng giọng nam: keep "mid" = đọc 3 lần lấy lần giữa (thầy chọn cách D cho từ 2 chữ trở lên, 15/12).
+ Edge đọc mỗi từ 2 lần ("X，X。") rồi lấy lần sau (thầy chọn cách số 4 trên trang nghe thử).
 叔叔 lấy lần đầu. Mục có "say" thì đọc chữ đồng âm đó thay (vd 落 là → 辣). Ghi vào <out>/<giọng>/<key>.mp3. Từ nào không cắt được thì bỏ qua, giữ file cũ."""
 import asyncio, json, os, sys
 import edge_tts
@@ -15,7 +16,7 @@ async def one(sem, v, o, d, fails):
     async with sem:
         for t in range(5):
             try:
-                await edge_tts.Communicate(f"{c}，{c}。", VOICE[v]).save(tmp)
+                await edge_tts.Communicate(f"{c}，{c}，{c}。" if o.get("keep") == "mid" else f"{c}，{c}。", VOICE[v]).save(tmp)
                 break
             except Exception:
                 await asyncio.sleep(2 + 3 * t)
@@ -23,7 +24,7 @@ async def one(sem, v, o, d, fails):
             fails.append((o["c"], "tts"))
             return
     try:
-        y = T.split(T.load(tmp), o.get("keep", "second"))
+        y = T.split3(T.load(tmp)) if o.get("keep") == "mid" else T.split(T.load(tmp), o.get("keep", "second"))
         if y is None or len(y) < T.SR * 0.15:
             fails.append((o["c"], "cut"))
             return
