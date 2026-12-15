@@ -37,6 +37,7 @@ async def main(v, out, only=""):
     if only:
         ks = set(only.split(","))
         words = [o for o in words if o["k"] in ks]
+    words = [o for o in words if v not in o.get("lock", [])]  # thầy đã chọn bản riêng, không đọc lại
     d = os.path.join(out, v)
     os.makedirs(d, exist_ok=True)
     sem = asyncio.Semaphore(6)
